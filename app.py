@@ -17,10 +17,24 @@ from utils import (
     save_file, calculate_distance, analyze_plastic_image,
     calculate_carbon_savings, calculate_points_for_activity,
     validate_report_accuracy_4params, send_whatsapp_message,
+    normalize_whatsapp_number,
     sync_reports_to_csv, fetch_live_flood_gauges,
     TELANGANA_GAUGE_STATIONS, BENGALURU_GAUGE_STATIONS
 )  # UPDATED
 from safe_routing import safe_place_whatsapp_section
+
+# Twilio error codes seen on this integration, decoded into the actual fix.
+WHATSAPP_ERROR_HINTS = {
+    '63015': ("Recipient has not joined the WhatsApp sandbox, or the 72-hour session "
+              "expired. Send 'join <your-sandbox-code>' to the sandbox number again."),
+    '63016': ("Outside the 24-hour session window - the recipient must message the bot "
+              "again, or you must send an approved template."),
+    '63021': 'Twilio could not fetch the attached media URL (not publicly reachable).',
+    '63024': "Invalid 'To' number for the WhatsApp channel.",
+    '63032': 'The recipient blocked the sender.',
+    '20003': 'Authentication failed - TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN are wrong.',
+    '12300': 'Invalid content type returned by the media URL.',
+}
 from werkzeug.security import generate_password_hash, check_password_hash
 import os
 import json
@@ -132,6 +146,33 @@ with app.app_context():
     # models; create_all() only builds tables that are on the metadata when
     # it is called.
     db.create_all()
+
+# --- Hyderabad flood surrogate ----------------------------------------------
+# The analyst dashboard embeds the flood surrogate demo (U-Net + FiLM trained
+# to copy a local-inertial flood simulator) in an iframe under the digital
+# twin. Its ~52 MB of pre-computed storms stays in its own repo rather than
+# being copied in here, so this serves that folder read-only.
+FLOOD_SURROGATE_DIR = os.environ.get(
+    'FLOOD_SURROGATE_DEMO_DIR',
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                 'hyderabad-flood-surrogate', 'demo'))
+
+
+@app.route('/flood-surrogate/')
+@app.route('/flood-surrogate/<path:filename>')
+def flood_surrogate(filename='index.html'):
+    if not os.path.isdir(FLOOD_SURROGATE_DIR):
+        return (f"<p style='font:14px system-ui;padding:16px'>Flood surrogate demo not found at "
+                f"<code>{FLOOD_SURROGATE_DIR}</code>. Clone "
+                f"<code>hyderabad-flood-surrogate</code> beside this project, or set "
+                f"<code>FLOOD_SURROGATE_DEMO_DIR</code>.</p>"), 503
+    response = send_from_directory(FLOOD_SURROGATE_DIR, filename)
+    # The storm arrays are .u8.gz, which Werkzeug labels Content-Encoding: gzip.
+    # The browser would then inflate them before the page's own
+    # DecompressionStream('gzip') runs, and that fetch fails. They are opaque
+    # payloads the page unzips itself, so serve the bytes exactly as stored.
+    response.headers.pop('Content-Encoding', None)
+    return response
 
 # Sample data for dashboard (would be replaced with real data)
 sample_reports = [
@@ -2308,11 +2349,6 @@ def share_app():
     </html>
     '''
 
-@app.route("/search")
-@login_required
-def search():
-    query = request.args.get('q', '')
-    return render_template('search.html', title=translate('search'), query=query)
 
 @app.route("/api/search")
 @login_required
@@ -4049,47 +4085,7 @@ def fromjson_filter(value):
 # GOVERNMENT-NGO COORDINATION PLATFORM
 # =============================================================================
 
-@app.route("/coordination")
-@login_required
-def coordination_dashboard():
-    """Unified command center dashboard"""
-    if current_user.role not in ['official', 'analyst']:
-        flash('You need elevated privileges to access the coordination platform.', 'warning')
-        return redirect(url_for('home'))
-    
-    # Get active emergency events
-    active_events = EmergencyEvent.query.filter_by(status='active').order_by(EmergencyEvent.created_at.desc()).all()
-    
-    # Get recent situation reports
-    recent_reports = SituationReport.query.order_by(SituationReport.created_at.desc()).limit(5).all()
-    
-    # Get resource allocations
-    resource_allocations = ResourceAllocation.query.join(EmergencyEvent).filter(
-        EmergencyEvent.status == 'active'
-    ).all()
-    
-    # Get available volunteers
-    available_volunteers = Volunteer.query.filter_by(availability='available', is_verified=True).count()
-    
-    return render_template('coordination_dashboard.html',
-                         title='Coordination Platform',
-                         active_events=active_events,
-                         recent_reports=recent_reports,
-                         resource_allocations=resource_allocations,
-                         available_volunteers=available_volunteers)
 
-@app.route("/coordination/agencies")
-@login_required
-def agency_management():
-    """Manage participating agencies"""
-    if current_user.role not in ['official', 'analyst']:
-        flash('You need elevated privileges to manage agencies.', 'warning')
-        return redirect(url_for('home'))
-    
-    agencies = Agency.query.filter_by(is_active=True).order_by(Agency.name).all()
-    return render_template('agency_management.html',
-                         title='Agency Management',
-                         agencies=agencies)
 
 @app.route("/coordination/agencies/new", methods=['GET', 'POST'])
 @login_required
@@ -4120,18 +4116,6 @@ def new_agency():
                          title='Register New Agency',
                          form=form)
 
-@app.route("/coordination/emergencies")
-@login_required
-def emergency_management():
-    """Manage emergency events"""
-    if current_user.role not in ['official', 'analyst']:
-        flash('You need elevated privileges to manage emergencies.', 'warning')
-        return redirect(url_for('home'))
-    
-    emergencies = EmergencyEvent.query.order_by(EmergencyEvent.created_at.desc()).all()
-    return render_template('emergency_management.html',
-                         title='Emergency Management',
-                         emergencies=emergencies)
 
 @app.route("/coordination/emergencies/new", methods=['GET', 'POST'])
 @login_required
@@ -4327,21 +4311,6 @@ def assign_volunteer():
                          title='Assign Volunteer',
                          form=form)
 
-@app.route("/coordination/situation-reports")
-@login_required
-def situation_reports():
-    """View and create situation reports"""
-    if current_user.role not in ['official', 'analyst']:
-        flash('You need elevated privileges to access situation reports.', 'warning')
-        return redirect(url_for('home'))
-    
-    reports = SituationReport.query.order_by(SituationReport.created_at.desc()).all()
-    emergencies = EmergencyEvent.query.filter_by(status='active').all()
-    
-    return render_template('situation_reports.html',
-                         title='Situation Reports',
-                         reports=reports,
-                         emergencies=emergencies)
 
 @app.route("/coordination/situation-reports/new", methods=['GET', 'POST'])
 @login_required
@@ -5900,6 +5869,143 @@ def whatsapp_setup():
     """WhatsApp Integration Setup Guide"""
     return render_template('whatsapp_setup.html', title='WhatsApp Setup')
 
+
+@app.route('/webhook/whatsapp/status', methods=['POST'])
+def whatsapp_status_callback():
+    """Twilio delivery receipt.
+
+    A WhatsApp send usually returns 'queued' and only fails seconds later, so
+    without this the app logs an undelivered alert as a successful one. This
+    turns the silent failure into a readable server-log line.
+    """
+    sid = request.values.get('MessageSid', '')
+    status = request.values.get('MessageStatus', '')
+    to = request.values.get('To', '')
+    error_code = request.values.get('ErrorCode', '')
+
+    if status in ('failed', 'undelivered'):
+        hint = WHATSAPP_ERROR_HINTS.get(
+            str(error_code),
+            'See https://www.twilio.com/docs/api/errors/%s' % error_code if error_code else '')
+        print(f"\u274c WhatsApp NOT DELIVERED to {to} [{status}"
+              f"{', Twilio ' + str(error_code) if error_code else ''}] (SID {sid})")
+        if hint:
+            print(f"   \u2192 {hint}")
+    else:
+        print(f"\U0001f4ec WhatsApp {status} \u2192 {to} (SID {sid})")
+
+    return ('', 204)
+
+
+@app.route('/whatsapp/status')
+@login_required
+def whatsapp_status():
+    """Report whether WhatsApp alerts can actually reach the current user.
+
+    The alert broadcaster is gated on `user.whatsapp_number`, so an unlinked
+    account silently receives nothing. This makes that state visible.
+    """
+    configured = all(app.config.get(k) for k in
+                     ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_NUMBER'))
+    return jsonify({
+        'success': True,
+        'twilio_configured': configured,
+        'sender': app.config.get('TWILIO_WHATSAPP_NUMBER'),
+        'linked': bool(current_user.whatsapp_number),
+        'whatsapp_number': current_user.whatsapp_number,
+        'sandbox_join_number': '+1 415 523 8886',
+        'alert_preferences': current_user.get_alert_preferences(),
+    })
+
+
+@app.route('/whatsapp/link', methods=['POST'])
+@login_required
+def whatsapp_link():
+    """Link a WhatsApp number to the logged-in account.
+
+    Previously the only way to set this was the multi-step WhatsApp chat
+    (hi -> username -> password), which leaves the field NULL whenever that
+    flow is interrupted -- and a NULL number means zero alerts are sent.
+    """
+    raw = (request.form.get('whatsapp_number')
+           or (request.get_json(silent=True) or {}).get('whatsapp_number')
+           or '')
+
+    address = normalize_whatsapp_number(raw)
+    if not address:
+        return jsonify({
+            'success': False,
+            'error': 'Enter a valid mobile number, e.g. +919876543210 or 9876543210.'
+        }), 400
+
+    clean_number = address.replace('whatsapp:', '')
+
+    # whatsapp_number is UNIQUE, so a duplicate would raise an IntegrityError.
+    existing = User.query.filter(User.whatsapp_number == clean_number,
+                                 User.id != current_user.id).first()
+    if existing:
+        return jsonify({
+            'success': False,
+            'error': f'That number is already linked to another account ({existing.username}).'
+        }), 409
+
+    current_user.whatsapp_number = clean_number
+    current_user.whatsapp_session = None
+    db.session.commit()
+    print(f"\U0001f517 Linked WhatsApp {clean_number} to {current_user.username}")
+
+    return jsonify({
+        'success': True,
+        'whatsapp_number': clean_number,
+        'message': (f'Linked {clean_number}. Send "join <your-sandbox-code>" to '
+                    f'+1 415 523 8886 on WhatsApp, then send a test alert.')
+    })
+
+
+@app.route('/whatsapp/unlink', methods=['POST'])
+@login_required
+def whatsapp_unlink():
+    """Stop WhatsApp alerts for the logged-in account."""
+    current_user.whatsapp_number = None
+    current_user.whatsapp_session = None
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'WhatsApp alerts disabled for this account.'})
+
+
+@app.route('/whatsapp/test', methods=['POST'])
+@login_required
+def whatsapp_test():
+    """Send a test alert to the linked number and surface the real reason on failure."""
+    if not current_user.whatsapp_number:
+        return jsonify({
+            'success': False,
+            'error': 'No WhatsApp number linked to this account. Link one first.'
+        }), 400
+
+    body = (
+        "\U0001f6e1\ufe0f *Sentinel AI: TEST ALERT*\n\n"
+        "If you can read this, WhatsApp alerts are working for your account.\n"
+        f"\U0001f464 *Account:* {current_user.username}\n"
+        f"\U0001f4de *Linked number:* {current_user.whatsapp_number}\n\n"
+        "You will now receive verified hazard alerts here."
+    )
+
+    sid = send_whatsapp_message(current_user.whatsapp_number, body)
+    if sid:
+        return jsonify({
+            'success': True,
+            'sid': sid,
+            'message': f'Test alert sent to {current_user.whatsapp_number}.'
+        })
+
+    return jsonify({
+        'success': False,
+        'error': ('Twilio refused the message. The most common cause is that this number '
+                  'has not joined the WhatsApp sandbox, or its 72-hour session expired. '
+                  'Send "join <your-sandbox-code>" to +1 415 523 8886 on WhatsApp and retry. '
+                  'See the server log for the exact Twilio error code.')
+    }), 502
+
 @app.route('/offline.html')
 def offline():
     """Offline fallback page"""
@@ -6324,11 +6430,50 @@ def proxy_tgdps_map():
                 background-color: white !important;
                 padding-top: 20px;
             }
-            
+
             #aws_ts {
                 margin-top: 0 !important;
             }
+
+            /* The source page is a fixed ~995 px layout whose map tables carry
+               align="left". Side by side in the dashboard each panel is about
+               half that wide, so the map hung off the right edge. Centre the
+               blocks and drop the float the align attribute implies. */
+            html, body { overflow-x: hidden !important; }
+            #body, #content, #dp_content_map1, #aws_ts {
+                width: fit-content !important;
+                margin-left: auto !important;
+                margin-right: auto !important;
+                float: none !important;
+            }
+            #dp_content_map1 div[align="left"],
+            #aws_ts div[align="left"],
+            table[align="left"] {
+                float: none !important;
+                margin-left: auto !important;
+                margin-right: auto !important;
+                text-align: center !important;
+            }
         </style>
+        <script>
+        /* Centring alone would crop both sides of a 995 px map in a ~600 px
+           panel, so shrink it to fit first. `zoom` (not `transform`) because it
+           scales layout too, which keeps the image map's click targets and the
+           page height honest. Re-runs on resize so it survives the lg
+           breakpoint where the two panels stack back to full width. */
+        (function () {
+            var DESIGN_WIDTH = 1000;
+            function fit() {
+                var avail = document.documentElement.clientWidth;
+                if (!avail) return;
+                document.body.style.zoom = Math.min(1, avail / DESIGN_WIDTH);
+            }
+            if (document.readyState !== 'loading') fit();
+            document.addEventListener('DOMContentLoaded', fit);
+            window.addEventListener('load', fit);
+            window.addEventListener('resize', fit);
+        })();
+        </script>
         """
         
         # Only inject jQuery if the page is missing it to prevent overwriting existing plugins like maphilight

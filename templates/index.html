@@ -1240,53 +1240,6 @@
 <div class="main-content-container">
     <div class="row mt-4">
         <div class="col-lg-8">
-            <!-- Enhanced Search Bar Section -->
-            <div class="card index-card glass-effect-enhanced mb-4 border-0 compact-spacing">
-                <div class="card-body p-4">
-                    <h5 class="card-title text-white mb-3">🔍 {{ translate('search') }} {{ translate('coastal_alert') }}
-                    </h5>
-                    <div id="searchWrapper">
-                        <form action="{{ url_for('search') }}" method="get">
-                            <div class="input-group input-group-lg search-group">
-                                <span class="input-group-text bg-transparent border-end-0 text-white">
-                                    <i class="fas fa-search"></i>
-                                </span>
-                                <input type="text" class="form-control bg-transparent border-start-0 text-white" name="q"
-                                    placeholder="{{ translate('search') }} users, reports, locations, hazards..."
-                                    id="searchInput" autocomplete="off" aria-label="{{ translate('search') }}"
-                                    aria-describedby="search-button">
-                                <button class="btn btn-primary glass-effect-enhanced" type="submit" id="search-button">
-                                    {{ translate('search') }}
-                                </button>
-                            </div>
-                        </form>
-                        <div class="search-autocomplete" id="searchAutocomplete" role="listbox" aria-label="Search suggestions"></div>
-                    </div>
-                    <div class="mt-3">
-                        <small class="text-light mb-2 d-block text-center fw-semibold">{{ translate('quick_search')
-                            }}:</small>
-                        <div class="quick-search-buttons">
-                            <button class="btn quick-search-btn" onclick="quickSearch('tsunami')">
-                                <span class="btn-icon">🌊</span> {{ translate('tsunami') }}
-                            </button>
-                            <button class="btn quick-search-btn" onclick="quickSearch('storm surge')">
-                                <span class="btn-icon">🌪</span> {{ translate('storm_surge') }}
-                            </button>
-                            <button class="btn quick-search-btn" onclick="quickSearch('chennai')">
-                                <span class="btn-icon">📍</span> Chennai
-                            </button>
-                            <button class="btn quick-search-btn" onclick="quickSearch('high waves')">
-                                <span class="btn-icon">🌀</span> {{ translate('high_waves') }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Real-time Search Results -->
-            <div id="searchResults" class="mb-4" style="display: none;">
-                <!-- Search results will appear here dynamically -->
-            </div>
 
             <!-- Main Content (shown when not searching) -->
             <div id="mainContent">
@@ -1435,7 +1388,7 @@
                     </div>
                     {% if reports %}
                     <div class="text-center mt-3">
-                        <a href="{{ url_for('search') }}?q=" class="btn btn-outline-light glass-effect-enhanced px-3">
+                        <a href="{{ url_for('reels') }}" class="btn btn-outline-light glass-effect-enhanced px-3">
                             <i class="fas fa-list me-2"></i> {{ translate('view_all_reports') }}
                         </a>
                     </div>

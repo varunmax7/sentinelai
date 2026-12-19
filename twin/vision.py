@@ -89,9 +89,19 @@ def caption_ground_image(image_url, label=None):
     try:
         image_bytes, mime_type = _fetch_and_downscale(image_url)
     except Exception as exc:  # noqa: BLE001 - a fetch failure just means no caption
+        # Name the host and say the model was never reached. The old wording
+        # ("the provider no longer serves this image") sat under an AI heading
+        # and read as the model failing, sending an operator to check the key
+        # when the actual fault was a dead image CDN.
+        from urllib.parse import urlparse
+        host = urlparse(image_url).hostname or 'the provider'
+        timed_out = 'Timeout' in type(exc).__name__
         return {'error': 'image_unfetchable',
-                'reason': 'The provider no longer serves this image (%s).'
-                          % type(exc).__name__}
+                'reason': 'Could not download this photo from %s (%s), so there was '
+                          'nothing to read. The AI model was not the problem and was '
+                          'never called.'
+                          % (host, 'the host did not respond' if timed_out
+                             else type(exc).__name__)}
     if not image_bytes:
         return {'error': 'image_unfetchable',
                 'reason': 'The provider returned an empty image.'}

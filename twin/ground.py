@@ -55,6 +55,7 @@ from . import config as twin_config
 from .geo import haversine_m
 from .ingest.base import IngestAdapter
 from .ingest import streetview
+from .ingest.streetview import image_host_reachable
 
 # Tiers, worst to best. Sorting a location's images by this puts a frame that
 # is actually current above a photograph of the same junction from 2019.
@@ -393,12 +394,21 @@ def build_board(city, zones, Report=None, fresh=False, now=None):
 
     # -- assemble -------------------------------------------------------------
     locations = []
+    unservable = {}
     for point in points:
         images = []
         for provider, row in street.get(point['key'], []):
             image = _normalise(row, provider, TIER_STREET, now, point['lat'], point['lon'])
-            if image is not None and (image['distance_m'] is None
-                                      or image['distance_m'] <= radius * 2):
+            if image is None:
+                continue
+            # Cached rows outlive the host that serves their pixels. Listing a
+            # photograph whose CDN cannot answer gives an operator a thumbnail
+            # that spins and an AI caption that reports a download failure, both
+            # of which read as a fault in this application.
+            if not image_host_reachable(image.get('thumb_url')):
+                unservable[provider] = unservable.get(provider, 0) + 1
+                continue
+            if image['distance_m'] is None or image['distance_m'] <= radius * 2:
                 images.append(image)
         images.sort(key=lambda i: (i['distance_m'] if i['distance_m'] is not None else 1e9))
         # De-duplicate by provider id - the same frame can come back from two
@@ -443,6 +453,24 @@ def build_board(city, zones, Report=None, fresh=False, now=None):
             'subtitle': 'Live frame, refreshes automatically',
             'images': [image],
         })
+
+    # A provider whose every photograph was dropped above has not had a quiet
+    # day - its CDN is unreachable. Say which host and why, so this reads as
+    # "KartaView is down" and not "the imagery feature is broken".
+    for provider, dropped in unservable.items():
+        if health.get(provider, {}).get('count', 0) and not any(
+                img.get('provider_key') == provider
+                for loc in locations for img in loc['images']):
+            health[provider] = {
+                'count': 0, 'status': 'blocked',
+                'detail': '%d cached photo%s withheld: the provider\'s image host does not '
+                          'resolve to a reachable address, so none of them can load. '
+                          'KartaView moved storage behind its own network '
+                          '(storage6.openstreetcam.org now answers with a private 10.x '
+                          'address) and its API requires a token this application does not '
+                          'hold ("Passport is missing"). Nothing here can restore it.'
+                          % (dropped, '' if dropped == 1 else 's'),
+            }
 
     report_locations = _report_images(Report, city, now)
     note('report', 'ok', sum(len(l['images']) for l in report_locations))

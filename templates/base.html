@@ -980,14 +980,6 @@
                         </a>
                         <ul class="dropdown-menu" aria-labelledby="analyticsDropdown">
                             <li>
-                                <a class="dropdown-item" href="{{ url_for('coordination_dashboard') }}">
-                                    <i class="fas fa-tachometer-alt me-2"></i>{{ translate('coordination_platform') }}
-                                </a>
-                            </li>
-                            <li>
-                                <hr class="dropdown-divider">
-                            </li>
-                            <li>
                                 <a class="dropdown-item" href="{{ url_for('dashboard') }}">
                                     <i class="fas fa-chart-bar me-2"></i>{{ translate('basic_dashboard') }}
                                 </a>
@@ -1015,12 +1007,6 @@
                                 <hr class="dropdown-divider">
                             </li>
                             <li>
-                                <a class="dropdown-item" href="{{ url_for('emergency_management') }}">
-                                    <i class="fas fa-exclamation-triangle me-2"></i>{{ translate('emergency_management')
-                                    }}
-                                </a>
-                            </li>
-                            <li>
                                 <a class="dropdown-item" href="{{ url_for('resource_management') }}">
                                     <i class="fas fa-boxes me-2"></i>{{ translate('resource_management') }}
                                 </a>
@@ -1028,16 +1014,6 @@
                             <li>
                                 <a class="dropdown-item" href="{{ url_for('volunteer_management') }}">
                                     <i class="fas fa-hands-helping me-2"></i>{{ translate('volunteer_management') }}
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ url_for('situation_reports') }}">
-                                    <i class="fas fa-file-alt me-2"></i>{{ translate('situation_reports') }}
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ url_for('search') }}">
-                                    <i class="fas fa-search me-2"></i>{{ translate('search') }}
                                 </a>
                             </li>
                         </ul>
@@ -1203,11 +1179,6 @@
                                 <h6 class="dropdown-header">{{ translate('professional_tools') }}</h6>
                             </li>
                             <li>
-                                <a class="dropdown-item" href="{{ url_for('coordination_dashboard') }}">
-                                    <i class="fas fa-tachometer-alt me-2"></i>Coordination Platform
-                                </a>
-                            </li>
-                            <li>
                                 <a class="dropdown-item" href="{{ url_for('analyst_dashboard') }}">
                                     <i class="fas fa-chart-line me-2"></i>Analyst Dashboard
                                 </a>
@@ -1326,16 +1297,6 @@
         {% endif %}
 
 
-        <!-- Coordination Platform Button - For Officials/Analysts -->
-        {% if current_user.is_authenticated and current_user.role in ['official', 'analyst'] %}
-        <a href="{{ url_for('coordination_dashboard') }}" class="floating-btn floating-btn-warning"
-            title="Coordination Platform" id="coordination-btn">
-            <i class="fas fa-tachometer-alt"></i>
-            <span class="floating-label">Coordination Platform</span>
-        </a>
-        {% endif %}
-
-
         <!-- AI Assistant Button - Always Visible -->
         <button class="floating-btn floating-btn-primary" data-bs-toggle="modal" data-bs-target="#chatbotModal"
             title="Sentinel AI Assistant" id="ai-btn">
@@ -1432,10 +1393,6 @@
                                 translate('reels') }}</a>
                             <a href="{{ url_for('community_hub') }}"
                                 class="text-light-50 text-decoration-none small">Community Hub</a>
-                            {% if current_user.is_authenticated and current_user.role in ['official', 'analyst'] %}
-                            <a href="{{ url_for('coordination_dashboard') }}"
-                                class="text-light-50 text-decoration-none small">Coordination</a>
-                            {% endif %}
                             <a href="#" class="text-light-50 text-decoration-none small" data-bs-toggle="modal"
                                 data-bs-target="#chatbotModal">AI Assistant</a>
                         </div>

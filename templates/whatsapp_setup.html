@@ -224,12 +224,36 @@
         <h1>🛡️ Sentinel AI</h1>
         <p class="subtitle">WhatsApp Integration Setup</p>
 
-        <div class="status-badge status-success">✅ Credentials Configured</div>
-        <div class="status-badge status-pending">⏳ Webhook Pending</div>
+        <div id="live-badges">
+            <div class="status-badge status-pending">⏳ Checking status…</div>
+        </div>
 
-        <div class="alert alert-info">
-            <strong>📱 Your Twilio WhatsApp Number:</strong> +1 xxx xxx xxxx<br>
-            <strong>🔐 Account SID:</strong> YOUR_TWILIO_SID_HERE
+        <div class="section" id="link-section">
+            <h2>📲 Step 0 — Link your number (do this first)</h2>
+            <p style="color:#666; margin-bottom:14px;">
+                Alerts are only sent to accounts that have a WhatsApp number linked.
+                If this is empty, that is why no alerts arrive.
+            </p>
+
+            <div class="alert alert-info" id="link-state">Loading your link status…</div>
+
+            <div class="input-group">
+                <label for="wa-number">Your WhatsApp number (with country code):</label>
+                <input type="text" id="wa-number" placeholder="+919876543210">
+            </div>
+            <button class="btn" onclick="linkNumber()">🔗 Link this number</button>
+            <button class="btn" onclick="sendTest()" style="background:#25D366;">📤 Send test alert</button>
+            <button class="btn" onclick="unlinkNumber()" style="background:#999;">Unlink</button>
+
+            <div class="alert" id="link-result" style="display:none; margin-top:16px;"></div>
+
+            <div class="alert alert-info" style="margin-top:16px;">
+                <strong>⚠️ Sandbox sessions expire.</strong> The Twilio sandbox only delivers to
+                numbers that have sent <code>join &lt;your-sandbox-code&gt;</code> to
+                <strong id="join-number">+1 415 523 8886</strong> on WhatsApp, and the link
+                lapses after <strong>72 hours of no messages</strong>. If alerts stop arriving,
+                re-send the join code — that is Twilio error <code>63015</code>.
+            </div>
         </div>
 
         <div class="section">
@@ -321,6 +345,84 @@
     </div>
 
     <script>
+        function showResult(ok, text) {
+            const el = document.getElementById('link-result');
+            el.className = 'alert ' + (ok ? 'alert-success' : 'alert-info');
+            el.style.display = 'block';
+            el.innerHTML = (ok ? '✅ ' : '❌ ') + text;
+        }
+
+        async function post(url, body) {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body || {})
+            });
+            if (res.status === 401 || res.redirected) {
+                return { success: false, error: 'You must be logged in to link a number.' };
+            }
+            try { return await res.json(); }
+            catch (e) { return { success: false, error: 'Unexpected server response (HTTP ' + res.status + ').' }; }
+        }
+
+        async function refreshStatus() {
+            const badges = document.getElementById('live-badges');
+            const state = document.getElementById('link-state');
+            try {
+                const res = await fetch('/whatsapp/status');
+                if (!res.ok) throw new Error('not logged in');
+                const d = await res.json();
+
+                badges.innerHTML =
+                    '<div class="status-badge ' + (d.twilio_configured ? 'status-success' : 'status-pending') + '">' +
+                    (d.twilio_configured ? '✅ Credentials configured' : '❌ Credentials missing') + '</div>' +
+                    '<div class="status-badge ' + (d.linked ? 'status-success' : 'status-pending') + '">' +
+                    (d.linked ? '✅ Number linked' : '❌ No number linked') + '</div>';
+
+                if (d.sender) {
+                    document.getElementById('join-number').textContent =
+                        d.sender.replace('whatsapp:', '');
+                }
+
+                if (d.linked) {
+                    state.className = 'alert alert-success';
+                    state.innerHTML = '<strong>Linked:</strong> ' + d.whatsapp_number +
+                        '<br>Alerts for this account will be delivered to that number.';
+                    document.getElementById('wa-number').value = d.whatsapp_number;
+                } else {
+                    state.className = 'alert alert-info';
+                    state.innerHTML = '<strong>Not linked.</strong> No WhatsApp alerts will be ' +
+                        'sent for this account until you link a number below.';
+                }
+            } catch (e) {
+                badges.innerHTML = '<div class="status-badge status-pending">⏳ Log in to see your alert status</div>';
+                state.className = 'alert alert-info';
+                state.innerHTML = 'Log in to Sentinel AI, then reload this page to link your number.';
+            }
+        }
+
+        async function linkNumber() {
+            const number = document.getElementById('wa-number').value.trim();
+            if (!number) { showResult(false, 'Enter your WhatsApp number first.'); return; }
+            const d = await post('/whatsapp/link', { whatsapp_number: number });
+            showResult(d.success, d.message || d.error);
+            refreshStatus();
+        }
+
+        async function unlinkNumber() {
+            const d = await post('/whatsapp/unlink', {});
+            showResult(d.success, d.message || d.error);
+            refreshStatus();
+        }
+
+        async function sendTest() {
+            showResult(true, 'Sending test alert…');
+            const d = await post('/whatsapp/test', {});
+            showResult(d.success, d.message || d.error);
+        }
+
+        document.addEventListener('DOMContentLoaded', refreshStatus);
+
         function updateWebhookURL() {
             const ngrokURL = document.getElementById('ngrok-url').value.trim();
             if (ngrokURL) {

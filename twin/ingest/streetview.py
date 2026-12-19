@@ -8,8 +8,12 @@ points. That is a genuinely useful answer, and it must always be captioned with
 its provider and capture date so nobody mistakes a 2019 photo for a live feed.
 """
 
+import ipaddress
 import math
+import socket
+import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlparse
 
 from .base import IngestAdapter
 from .. import config as twin_config
@@ -91,8 +95,10 @@ class StreetViewAdapter(IngestAdapter):
         images = []
         # Both providers are queried, always - showing only the first one that
         # answers is what made imagery look inconsistent from cell to cell (D6).
-        images += _kartaview(self, lat, lon, radius_m)
-        images += _mapillary(self, lat, lon, radius_m)
+        # Rows are filtered to those whose host can actually serve them: these
+        # come from a cache that outlived KartaView's public CDN.
+        images += _servable(_kartaview(self, lat, lon, radius_m))
+        images += _servable(_mapillary(self, lat, lon, radius_m))
 
         # Verified directly: at the normal 500-800 m radius, roughly half the
         # cells in both modelled cities come back with zero photos even though
@@ -119,11 +125,12 @@ class StreetViewAdapter(IngestAdapter):
             # Whatever comes back carries its true distance into the caption
             # (routes.py::_view_caption's 'nearest' case), so a photo 2 km away
             # is never presented as a picture of this spot.
-            images += _kartaview_wide(self, lat, lon)
+            images += _servable(_kartaview_wide(self, lat, lon))
             # Mapillary is queried too and costs nothing while its token is
             # unscoped; it is the source that would actually fill these gaps
             # properly if the token were fixed.
-            images += _mapillary(self, lat, lon, twin_config.STREETVIEW_FALLBACK_RADIUS_M)
+            images += _servable(
+                _mapillary(self, lat, lon, twin_config.STREETVIEW_FALLBACK_RADIUS_M))
 
         for image in live:
             # Distance from the point the operator clicked, not from the anchor
@@ -393,6 +400,55 @@ def _windy_webcams(adapter, lat, lon, radius_m):
             'live': True,
         })
     return out
+
+
+# How long a host's verdict is trusted. A CDN coming back is not urgent;
+# resolving it once per thumbnail on every drawer open is.
+_HOST_PROBE_TTL_S = 900
+_host_probe_cache = {}
+
+
+def image_host_reachable(url):
+    """Can a browser on the public internet actually fetch this image?
+
+    KartaView is why this exists. Its API now answers 401 ("Passport is
+    missing") and every `storageN.openstreetcam.org` host resolves to
+    10.210.241.14 - a private address inside the provider's own network. Rows
+    cached from when it worked therefore list photographs that hang until they
+    time out, and the AI caption step reports a download failure that reads as
+    a fault in this application. Dropping them is more honest than showing a
+    thumbnail that can never load.
+
+    Only DNS is consulted: cheap, cached by the resolver, and it catches this
+    class of failure exactly. A host that resolves publicly but 404s one file
+    is left to the per-image path, which already reports that honestly.
+    """
+    if not url:
+        return False
+    host = urlparse(url).hostname
+    if not host:
+        return False
+
+    cached = _host_probe_cache.get(host)
+    if cached is not None and (time.monotonic() - cached[1]) < _HOST_PROBE_TTL_S:
+        return cached[0]
+
+    try:
+        reachable = any(
+            not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved)
+            for ip in (ipaddress.ip_address(info[4][0])
+                       for info in socket.getaddrinfo(host, None)))
+    except (socket.gaierror, ValueError, IndexError):
+        reachable = False
+
+    _host_probe_cache[host] = (reachable, time.monotonic())
+    return reachable
+
+
+def _servable(rows):
+    """Drop rows whose pixels live on a host that cannot answer."""
+    return [r for r in rows
+            if image_host_reachable(r.get('thumb_url') or r.get('full_url'))]
 
 
 def _to_float(value):

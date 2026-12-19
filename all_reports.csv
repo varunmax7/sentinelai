@@ -1,57 +1,72 @@
 id,title,description,hazard_type,location,latitude,longitude,image_file,video_file,timestamp,user_id,status,priority,alert_radius,alert_sent,alert_sent_at,verified,confidence_score,ai_analysis,verification_status,rejection_reason,scheduled_deletion,verified_by,verified_at,likes_count,comments_count,shares_count,views_count,is_local_verified
-1,fire accident ,bus on fire,other,"Medchal mandal, Medchal–Malkajgiri, Telangana, 500043, India",17.563681,78.455344,captured_photo_20260930_202720.jpg,,2026-09-30 14:57:25.666930,22,active,medium,10.0,True,2026-09-30 15:52:50.923375,True,0.380525,"Overall Accuracy: 36%
-Severity: LOW (31%)
-Heatmap Match (50%): No active heatmap data for this hazard type in area
-Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
-User Quality (21%): New user (no reports). Base credibility: 50%
-Image Processing (25%): Vision analysis (gpt-4.1-mini) - what it saw: ""A burning vehicle shown on a laptop screen"" | detected 'fire' (does not match claimed 'other'), severity: high. The image shows a vehicle on fire, which is a fire hazard, not a coastal hazard ⚠ NOT A DIRECT PHOTO: this file is a re-capture of a screen (confidence 100%; visible laptop keyboard and screen UI with taskbar and application icons). The hazard shown may be real, but this image cannot confirm the reporter was at the scene. Confidence capped at 0.25 pending human review.
-Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-09-30 15:52:46.028374,0,0,0,1,False
-2,SOS: fire accident near m...,[VOICE REPORT] fire accident near me,fire,"SOS Coordinate (17.5635, 78.4553)",17.56354965156202,78.45533769422202,,,2026-09-30 15:36:49.405000,1,active,critical,0.0,False,,False,0.447665,"Overall Accuracy: 44%
-Severity: MEDIUM (50%)
-Heatmap Match (50%): No active heatmap data for this hazard type in area
-Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
-User Quality (46%): New user (no reports). Base credibility: 95%
-Image Processing (30%): Image processing skipped: No photo attached to report
-Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
-3,fire ,hshdh,other,"Medchal mandal, Medchal–Malkajgiri, Telangana, 500043, India",17.563587,78.455331,captured_photo_20260930_225710.jpg,,2026-09-30 17:27:15.438028,22,active,medium,10.0,True,2026-09-30 17:29:40.092998,True,0.46962499999999996,"Overall Accuracy: 46%
-Severity: MEDIUM (50%)
-Heatmap Match (70%): Partial heatmap match: 1 corroborating report(s)
-Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
-User Quality (36%): Excellent track record: 1/1 reports approved (100%)
-Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""People sitting in a classroom or office with a TV screen on the wall"" | detected 'none' (does not match claimed 'other'), severity: low. The image shows an indoor scene with people and no visible coastal hazard or flooding
-Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-09-30 17:29:33.757191,0,0,0,1,False
-4,SOS: fire hazard near me,[VOICE REPORT] fire hazard near me,fire,"SOS Coordinate (17.5636, 78.4554)",17.563632606522454,78.45537418363993,,,2026-09-30 17:27:46.946000,1,active,critical,0.0,False,,False,0.4751375,"Overall Accuracy: 47%
-Severity: MEDIUM (50%)
-Heatmap Match (70%): Partial heatmap match: 1 corroborating report(s)
-Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
-User Quality (38%): Low accuracy: 0/1 reports approved (0%)
-Image Processing (30%): Image processing skipped: No photo attached to report
-Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
-5,demo,demo,coastal_flooding,"Medchal mandal, Medchal–Malkajgiri, Telangana, 500043, India",17.563596,78.455137,captured_photo_20261001_092528.jpg,,2026-10-01 03:55:32.893342,22,active,medium,0.0,False,,False,0.458375,"Overall Accuracy: 45%
+1,demo,demo,coastal_flooding,"Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, రంగారెడ్డి, Telangana, 500084, India",17.477767,78.356401,captured_photo_20261112_000823.jpg,,2026-11-11 18:38:28.409154,1,active,medium,10.0,True,2026-11-11 18:42:18.581837,True,0.4091225,"Overall Accuracy: 39%
 Severity: HIGH (75%)
 Heatmap Match (50%): No active heatmap data for this hazard type in area
 Climate Alignment (65%): Moderate flood risk: Humidity 55%
-User Quality (36%): Excellent track record: 2/2 reports approved (100%)
-Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""A water bottle on a desk in an office setting"" | detected 'none' (does not match claimed 'coastal_flooding'), severity: low. No coastal flooding or related hazard is visible in the scene; it is an indoor office photo.
-Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
-6,dmeo,idkdj,abnormal_tide,"Medchal mandal, Medchal–Malkajgiri, Telangana, 500043, India",17.563818,78.455108,captured_photo_20261001_111000.jpg,,2026-10-01 05:40:04.445328,22,active,medium,10.0,True,2026-10-01 05:44:00.666137,True,0.41230625,"Overall Accuracy: 40%
-Severity: MEDIUM (35%)
+User Quality (41%): New user (no reports). Base credibility: 95%
+Image Processing (3%): Vision analysis (gpt-4.1-mini) - what it saw: ""an almost completely dark image with no visible details"" | detected 'none' (does not match claimed 'coastal_flooding'), severity: low. the image is too dark to identify any hazard or scene details
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-11-11 18:42:18.566390,0,0,0,1,False
+2,SOS: floods near me,[VOICE REPORT] floods near me,storm_surge,"SOS Coordinate (17.4777, 78.3563)",17.477743820167646,78.35633007947315,,,2026-11-13 05:38:18.122000,1,active,critical,15.0,True,2026-11-13 05:38:54.879564,True,0.4985375,"Overall Accuracy: 49%
+Severity: HIGH (80%)
 Heatmap Match (50%): No active heatmap data for this hazard type in area
 Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
-User Quality (31%): Good track record: 2/3 reports approved (66%)
-Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""office workspace with people sitting and working"" | detected 'none' (does not match claimed 'abnormal_tide'), severity: low. no visible signs of abnormal tide or flooding in the office environment
-Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-10-01 05:43:57.353934,0,0,0,1,False
-7,SOS: fire hazard near me,[VOICE REPORT] fire hazard near me,fire,"SOS Coordinate (17.5636, 78.4554)",17.563648031777472,78.45537721816858,,,2026-10-01 05:42:26.476000,1,active,critical,0.0,False,,False,0.4751375,"Overall Accuracy: 47%
-Severity: MEDIUM (50%)
-Heatmap Match (70%): Partial heatmap match: 2 corroborating report(s)
-Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
-User Quality (38%): Low accuracy: 0/2 reports approved (0%)
+User Quality (69%): Excellent track record: 1/1 reports approved (100%)
 Image Processing (30%): Image processing skipped: No photo attached to report
-Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
-8,iouhoiiunoinoijnoih,kjnoino,tsunami,"Medchal mandal, మేడ్చల్-మల్కాజ్‌గిరి, Telangana, 500043, India",17.5637,78.455369,captured_photo_20261001_122259.jpg,,2026-10-01 06:53:03.753479,1,active,critical,0.0,False,,False,0.43013750000000006,"Overall Accuracy: 42%
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-11-13 05:38:54.861181,0,0,0,1,False
+3,SOS: Tsunami near me,[VOICE REPORT] Tsunami near me,tsunami,"SOS Coordinate (17.4780, 78.3566)",17.47796264485921,78.35660517101036,,,2026-11-13 06:07:57.141000,1,active,critical,15.0,True,2026-11-13 06:08:09.516962,True,0.5547875,"Overall Accuracy: 56%
 Severity: CRITICAL (95%)
 Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (75%): Tsunami report noted. Weather: 28.4°C, Wind: 6.6km/h
+User Quality (69%): Excellent track record: 2/2 reports approved (100%)
+Image Processing (30%): Image processing skipped: No photo attached to report
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-11-13 06:08:07.077132,0,0,0,1,False
+4,demo,demo,high_waves,"Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, రంగారెడ్డి, Telangana, 500084, India",17.477845,78.356558,captured_photo_20261113_113933.jpg,,2026-11-13 06:09:37.972655,1,active,medium,10.0,True,2026-11-13 06:09:56.786585,True,0.5210375,"Overall Accuracy: 52%
+Severity: MEDIUM (55%)
+Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (60%): Borderline conditions: Wind 6.6km/h, Humidity 31%
+User Quality (69%): Excellent track record: 3/3 reports approved (100%)
+Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""A close-up photo of a man's face with a blurred background"" | detected 'none' (does not match claimed 'high_waves'), severity: low. No coastal hazard or water-related scene is visible in the image
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-11-13 06:09:55.061618,0,0,0,1,False
+5,Alert! ,"Initial stage of Tsunami 
+11:41 am",tsunami,"Vittal Rao Nagar, Madhapur, Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, Ranga Reddy, Telangana, 500081, India",17.440152,78.385457,captured_photo_20261113_114239.jpg,,2026-11-13 06:12:43.345836,2,active,critical,0.0,False,,False,0.472775,"Overall Accuracy: 46%
+Severity: LOW (30%)
+Heatmap Match (70%): Partial heatmap match: 1 corroborating report(s)
+Climate Alignment (75%): Tsunami report noted. Weather: 28.4°C, Wind: 6.6km/h
+User Quality (21%): New user (no reports). Base credibility: 50%
+Image Processing (21%): Vision analysis (gpt-4.1-mini) - what it saw: ""Blurry photo of water surface with a dark post and railing in foreground"" | detected 'none' (does not match claimed 'tsunami'), severity: low. The image shows calm water and no visible signs of tsunami or other coastal hazards
+Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
+6,SOS: fire accident near m...,[VOICE REPORT] fire accident near me,fire,"SOS Coordinate (17.4777, 78.3565)",17.477717519439977,78.35646340383711,,,2026-11-13 06:13:07.005000,1,active,critical,5.0,True,2026-11-13 06:13:30.027900,True,0.5322875,"Overall Accuracy: 53%
+Severity: MEDIUM (50%)
+Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (65%): General hazard: Weather 28.4°C, Wind 6.6km/h, Humidity 31%
+User Quality (69%): Excellent track record: 4/4 reports approved (100%)
+Image Processing (30%): Image processing skipped: No photo attached to report
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-11-13 06:13:28.442128,0,0,0,1,False
+7,High waves,11:43,high_waves,"Vittal Rao Nagar, Madhapur, Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, Ranga Reddy, Telangana, 500081, India",17.440161,78.385448,captured_photo_20261113_114447.jpg,,2026-11-13 06:14:50.891689,2,active,medium,0.0,False,,False,0.5185625,"Overall Accuracy: 52%
+Severity: MEDIUM (51%)
+Heatmap Match (70%): Partial heatmap match: 1 corroborating report(s)
+Climate Alignment (60%): Borderline conditions: Wind 6.6km/h, Humidity 31%
+User Quality (18%): Low accuracy: 0/1 reports approved (0%)
+Image Processing (60%): Vision analysis (gpt-4.1-mini) - what it saw: ""A blurry photo of a rough sea with waves under a gray sky"" | detected 'high_waves' (matches claimed 'high_waves'), severity: medium. The image shows visible waves and rough sea conditions consistent with high waves, though the image is blurry and lacks detail.
+Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
+8,demo,demio,high_waves,"Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, రంగారెడ్డి, Telangana, 500084, India",17.477639,78.356598,captured_photo_20261113_121627.jpg,,2026-11-13 06:46:31.661551,1,active,medium,10.0,True,2026-11-13 06:49:31.119819,True,0.5435375,"Overall Accuracy: 54%
+Severity: MEDIUM (55%)
+Heatmap Match (70%): Partial heatmap match: 2 corroborating report(s)
 Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
-User Quality (38%): Low accuracy: 0/3 reports approved (0%)
-Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""A man in a white shirt against a plain gradient background"" | detected 'none' (does not match claimed 'tsunami'), severity: low. No visible water or coastal hazard in the image
+User Quality (69%): Excellent track record: 5/5 reports approved (100%)
+Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""A man with a beard and mustache wearing a blue shirt against a plain background"" | detected 'none' (does not match claimed 'high_waves'), severity: low. No visible coastal hazard or water-related danger is present in the image
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-11-13 06:49:27.280918,0,0,0,1,False
+9,SOS: floods near me,[VOICE REPORT] floods near me,storm_surge,"SOS Coordinate (17.4777, 78.3564)",17.477673331916616,78.35640986367994,,,2026-11-13 06:48:26.129000,1,active,critical,0.0,False,,False,0.5435375,"Overall Accuracy: 54%
+Severity: HIGH (80%)
+Heatmap Match (70%): Partial heatmap match: 1 corroborating report(s)
+Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
+User Quality (69%): Excellent track record: 5/6 reports approved (83%)
+Image Processing (30%): Image processing skipped: No photo attached to report
+Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
+10,demo,demo,swell_surge,"Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, రంగారెడ్డి, Telangana, 500084, India",17.477654,78.356335,captured_photo_20261217_214756.jpg,,2026-12-17 16:18:01.163803,1,active,medium,0.0,False,,False,0.5210375,"Overall Accuracy: 52%
+Severity: MEDIUM (50%)
+Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (60%): Swell report noted: Wind 9.5km/h
+User Quality (69%): Excellent track record: 6/7 reports approved (85%)
+Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""A close-up portrait of a man smiling against a plain blue background"" | detected 'none' (does not match claimed 'swell_surge'), severity: low. No visible coastal hazard or water-related scene is present in the image
 Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,0,False

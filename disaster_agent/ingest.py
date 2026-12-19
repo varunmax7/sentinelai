@@ -43,6 +43,36 @@ HOURLY_FIELDS = (
 # tier had been exhausted. The shortfall is now reported, not swallowed.
 _COVERAGE = {'requested': 0, 'received': 0, 'error': None}
 
+# Last successful full-grid fetch, reused for SIGNAL_CACHE_TTL_S. Only the
+# whole-grid call is cached - an explicit `regions=` request is always a
+# sub-fetch (a batch, or a caller asking about specific points) and must not
+# read or write this.
+_SIGNAL_CACHE = {'at': 0.0, 'signals': None, 'coverage': None}
+
+# When the upstream free tier says "daily limit exceeded" there is nothing to
+# be gained by retrying: each attempt costs a full HTTP timeout and the whole
+# grid takes ~2 minutes to fail. Stand down until this timestamp and answer
+# instantly with the reason instead.
+_RATE_LIMIT = {'until': 0.0, 'reason': None}
+
+
+def rate_limited_reason():
+    """The upstream limit message while a stand-down is in force, else None."""
+    if _RATE_LIMIT['reason'] and time.time() < _RATE_LIMIT['until']:
+        return _RATE_LIMIT['reason']
+    return None
+
+
+def cache_age_s():
+    """Seconds since the cached grid was fetched, or None if nothing cached."""
+    if not _SIGNAL_CACHE['signals']:
+        return None
+    return time.time() - _SIGNAL_CACHE['at']
+
+
+def invalidate_cache():
+    _SIGNAL_CACHE.update({'at': 0.0, 'signals': None, 'coverage': None})
+
 
 def last_coverage():
     return dict(_COVERAGE)
@@ -59,7 +89,25 @@ def fetch_region_signals(regions=None, timeout=None):
     in 1.4s and 400 returned HTTP 414. One failed batch loses its own points,
     not the whole cycle.
     """
-    if regions is None:
+    limited = rate_limited_reason()
+    if limited:
+        _COVERAGE['error'] = (
+            'Weather API refused the request: %s The panel will recover '
+            'automatically once the quota resets.' % limited)
+        # Stale data beats no data while the quota is out.
+        if regions is None and _SIGNAL_CACHE['signals']:
+            return list(_SIGNAL_CACHE['signals'])
+        return []
+
+    full_grid = regions is None
+    if full_grid:
+        ttl = agent_config.SIGNAL_CACHE_TTL_S
+        cached = _SIGNAL_CACHE['signals']
+        if ttl > 0 and cached and (time.time() - _SIGNAL_CACHE['at']) < ttl:
+            if _SIGNAL_CACHE['coverage']:
+                _COVERAGE.update(_SIGNAL_CACHE['coverage'])
+            return list(cached)
+
         from .districts import monitoring_grid
         regions = monitoring_grid()
     if not regions:
@@ -78,9 +126,11 @@ def fetch_region_signals(regions=None, timeout=None):
             got = None
             for attempt in range(3):
                 got = fetch_region_signals(chunk, timeout=timeout)
-                if got:
+                if got or rate_limited_reason():
                     break
                 time.sleep(agent_config.INGEST_RETRY_BACKOFF_S * (attempt + 1))
+            if not got and rate_limited_reason():
+                break
             signals.extend(got or [])
             # Space the batches. Open-Meteo throttles a rapid burst far more
             # readily than it throttles the same number of calls spread out,
@@ -88,11 +138,23 @@ def fetch_region_signals(regions=None, timeout=None):
             time.sleep(agent_config.INGEST_BATCH_PAUSE_S)
         _COVERAGE['received'] = len(signals)
         if len(signals) < len(regions):
-            _COVERAGE['error'] = (
-                'Only %d of %d watched points returned data. The weather API '
-                'refused the rest - usually its hourly free-tier limit. The '
-                'ranking below covers the points that answered, not the whole '
-                'grid.' % (len(signals), len(regions)))
+            limited = rate_limited_reason()
+            if limited:
+                # A specific upstream refusal is far more actionable than
+                # "some points are missing" - don't overwrite it.
+                _COVERAGE['error'] = (
+                    'Weather API refused the request: %s Showing %d of %d '
+                    'watched points. The panel recovers automatically once the '
+                    'quota resets.' % (limited, len(signals), len(regions)))
+            else:
+                _COVERAGE['error'] = (
+                    'Only %d of %d watched points returned data. The weather API '
+                    'refused the rest - usually its hourly free-tier limit. The '
+                    'ranking below covers the points that answered, not the whole '
+                    'grid.' % (len(signals), len(regions)))
+        if full_grid and signals and agent_config.SIGNAL_CACHE_TTL_S > 0:
+            _SIGNAL_CACHE.update({'at': time.time(), 'signals': list(signals),
+                                  'coverage': dict(_COVERAGE)})
         return signals
 
     params = {
@@ -112,9 +174,26 @@ def fetch_region_signals(regions=None, timeout=None):
         response = requests.get(
             agent_config.FORECAST_URL, params=params,
             timeout=timeout or agent_config.HTTP_TIMEOUT_S)
+        if response.status_code == 429:
+            # Open-Meteo's free tier is weighted by locations x variables, so
+            # the ~800-point grid exhausts a day's quota quickly. Record it and
+            # stop asking rather than burning a timeout per batch per poll.
+            try:
+                reason = (response.json() or {}).get('reason') or response.text[:200]
+            except Exception:  # noqa: BLE001
+                reason = response.text[:200]
+            _RATE_LIMIT.update({
+                'until': time.time() + agent_config.RATE_LIMIT_BACKOFF_S,
+                'reason': reason,
+            })
+            _COVERAGE['error'] = (
+                'Weather API refused the request: %s The panel will recover '
+                'automatically once the quota resets.' % reason)
+            return []
         response.raise_for_status()
         payload = response.json()
-    except Exception:  # noqa: BLE001 - a bad ingest must never kill the cycle
+    except Exception as exc:  # noqa: BLE001 - a bad ingest must never kill the cycle
+        _COVERAGE['error'] = 'Weather API call failed: %s' % exc
         return []
 
     entries = payload if isinstance(payload, list) else [payload]
@@ -137,6 +216,9 @@ def fetch_region_signals(regions=None, timeout=None):
     except Exception:  # noqa: BLE001 - observed fire is an enhancement, never a blocker
         pass
 
+    if full_grid and signals and agent_config.SIGNAL_CACHE_TTL_S > 0:
+        _SIGNAL_CACHE.update({'at': time.time(), 'signals': list(signals),
+                              'coverage': dict(_COVERAGE)})
     return signals
 
 

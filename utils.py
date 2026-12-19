@@ -3,6 +3,7 @@ import random
 import csv
 import shutil
 from twilio.rest import Client
+from twilio.base.exceptions import TwilioRestException
 from flask import current_app
 from werkzeug.utils import secure_filename
 from datetime import datetime
@@ -31,37 +32,180 @@ def save_file(file):
         return unique_filename
     return None
 
+# Twilio error codes that mean "the recipient is not reachable right now",
+# as opposed to "our credentials/config are broken". Worth distinguishing,
+# because the fix is completely different: the first needs the recipient to
+# re-join the sandbox, the second needs a .env change.
+WHATSAPP_RECIPIENT_ERRORS = {
+    63015,  # recipient has not joined the WhatsApp sandbox
+    63016,  # outside the 24h session window (freeform message needs a template)
+    63024,  # invalid 'to' number for the channel
+    63032,  # recipient blocked the sender
+}
+
+
+def normalize_whatsapp_number(raw):
+    """Return a Twilio-ready 'whatsapp:+<E164>' address, or None if unusable.
+
+    Accepts the shapes users actually type: '9876543210', '+91 98765 43210',
+    '91-9876543210', 'whatsapp:+919876543210'. A bare 10-digit Indian mobile
+    is assumed to be +91, since that is the deployment region.
+    """
+    if not raw:
+        return None
+
+    value = str(raw).strip().replace('whatsapp:', '')
+    for ch in (' ', '-', '(', ')', '.'):
+        value = value.replace(ch, '')
+
+    if not value:
+        return None
+
+    plus = value.startswith('+')
+    digits = ''.join(c for c in value if c.isdigit())
+    if not digits:
+        return None
+
+    if not plus:
+        # No country code given: fill in the sensible default.
+        if len(digits) == 10:
+            digits = '91' + digits
+        elif digits.startswith('0') and len(digits) == 11:
+            digits = '91' + digits[1:]
+
+    if len(digits) < 10 or len(digits) > 15:
+        return None
+
+    return f'whatsapp:+{digits}'
+
+
+
+def public_base_url():
+    """Public HTTPS origin Twilio can reach, for media and status callbacks.
+
+    Order: PUBLIC_BASE_URL in .env, then the live ngrok tunnel, then None.
+    Returning None is fine -- callers just skip the callback.
+    """
+    configured = os.environ.get('PUBLIC_BASE_URL')
+    if configured:
+        return configured.rstrip('/')
+
+    try:
+        import requests
+        tunnels = requests.get('http://localhost:4040/api/tunnels', timeout=2).json()
+        for t in tunnels.get('tunnels', []):
+            url = t.get('public_url', '')
+            if url.startswith('https'):
+                return url.rstrip('/')
+    except Exception:
+        pass
+    return None
+
+
+def _media_url_is_fetchable(media_url):
+    """Twilio fetches media from the public internet, so a localhost or dead
+    tunnel URL silently turns the whole alert into an undelivered message.
+    Check reachability first and drop the attachment rather than the alert.
+    """
+    if not media_url:
+        return False
+    if any(host in media_url for host in ('localhost', '127.0.0.1', '0.0.0.0', '192.168.', '10.0.', '://[')):
+        print(f"⚠️ Media URL is not publicly reachable, sending text only: {media_url}")
+        return False
+
+    try:
+        import requests
+        head = requests.head(media_url, timeout=6, allow_redirects=True,
+                             headers={'ngrok-skip-browser-warning': 'true'})
+        if head.status_code >= 400:
+            # Some static servers reject HEAD; confirm with a ranged GET.
+            head = requests.get(media_url, timeout=6, allow_redirects=True, stream=True,
+                                headers={'ngrok-skip-browser-warning': 'true',
+                                         'Range': 'bytes=0-64'})
+        if head.status_code >= 400:
+            print(f"⚠️ Media URL returned HTTP {head.status_code}, sending text only: {media_url}")
+            return False
+        return True
+    except Exception as e:
+        print(f"⚠️ Media URL unreachable ({e}), sending text only: {media_url}")
+        return False
+
+
 def send_whatsapp_message(to_number, message_body, media_url=None):
-    """Send a WhatsApp message using Twilio"""
+    """Send a WhatsApp message using Twilio.
+
+    Returns the message SID on success, or None on failure. A message that
+    Twilio immediately rejects (status 'failed'/'undelivered') counts as a
+    failure even though the API call itself returned a SID -- otherwise
+    callers treat an undelivered alert as a delivered one.
+    """
     if not to_number:
         return None
-        
-    # Ensure number starts with whatsapp:
-    if not to_number.startswith('whatsapp:'):
-        to_number = f'whatsapp:{to_number}'
-        
+
+    to_address = normalize_whatsapp_number(to_number)
+    if not to_address:
+        print(f"❌ WhatsApp number is not usable: {to_number!r}")
+        return None
+
+    account_sid = current_app.config.get('TWILIO_ACCOUNT_SID')
+    auth_token = current_app.config.get('TWILIO_AUTH_TOKEN')
+    from_address = current_app.config.get('TWILIO_WHATSAPP_NUMBER')
+
+    missing = [name for name, value in (
+        ('TWILIO_ACCOUNT_SID', account_sid),
+        ('TWILIO_AUTH_TOKEN', auth_token),
+        ('TWILIO_WHATSAPP_NUMBER', from_address),
+    ) if not value]
+    if missing:
+        print(f"❌ WhatsApp not configured - missing in .env: {', '.join(missing)}")
+        return None
+
+    if not from_address.startswith('whatsapp:'):
+        from_address = f'whatsapp:{from_address}'
+
     try:
-        client = Client(
-            current_app.config['TWILIO_ACCOUNT_SID'],
-            current_app.config['TWILIO_AUTH_TOKEN']
-        )
-        
+        client = Client(account_sid, auth_token)
+
         message_args = {
-            'from_': current_app.config['TWILIO_WHATSAPP_NUMBER'],
+            'from_': from_address,
             'body': message_body,
-            'to': to_number
+            'to': to_address,
         }
-        
-        if media_url:
+
+        if media_url and _media_url_is_fetchable(media_url):
             message_args['media_url'] = [media_url]
             print(f"🖼️ Attached media URL: {media_url}")
-            
-        print(f"📤 Attempting to send WhatsApp to {to_number}...")
+
+        # Twilio often returns 'queued' and only fails the message seconds later
+        # (sandbox not joined, media unfetchable). Without a status callback the
+        # app logs that as a successful send and the failure is invisible.
+        base = public_base_url()
+        if base:
+            message_args['status_callback'] = f'{base}/webhook/whatsapp/status'
+
+        print(f"📤 Attempting to send WhatsApp to {to_address}...")
         message = client.messages.create(**message_args)
-        print(f"✅ WhatsApp message sent to {to_number}: SID {message.sid}, Status: {message.status}")
+
+        if message.status in ('failed', 'undelivered'):
+            print(f"❌ WhatsApp rejected for {to_address}: status={message.status} "
+                  f"code={message.error_code} {message.error_message or ''}")
+            return None
+
+        print(f"✅ WhatsApp message sent to {to_address}: SID {message.sid}, Status: {message.status}")
         return message.sid
+    except TwilioRestException as e:
+        if e.code in WHATSAPP_RECIPIENT_ERRORS:
+            print(f"❌ WhatsApp not delivered to {to_address} [Twilio {e.code}]: {e.msg}")
+            print("   → This number must (re)join the sandbox: send 'join <sandbox-code>' "
+                  "to +1 415 523 8886 on WhatsApp. Sandbox links expire after 72h of silence.")
+        elif e.status == 401:
+            print(f"❌ WhatsApp auth rejected [Twilio {e.code}]: {e.msg}")
+            print("   → TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN in .env are wrong or rotated.")
+        else:
+            print(f"❌ WhatsApp message failed to {to_address} [Twilio {e.code}]: {e.msg}")
+        return None
     except Exception as e:
-        print(f"❌ WhatsApp message failed to {to_number}: {e}")
+        print(f"❌ WhatsApp message failed to {to_address}: {e}")
         return None
 
 def send_sms_alert(to_number, hazard_type, risk_level, lat, lng):

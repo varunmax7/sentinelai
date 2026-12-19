@@ -76,6 +76,20 @@ INGEST_BATCH_SIZE = _env_int('DISASTER_AGENT_INGEST_BATCH', 200)
 INGEST_RETRY_BACKOFF_S = _env_float('DISASTER_AGENT_INGEST_RETRY_BACKOFF_S', 4.0)
 INGEST_BATCH_PAUSE_S = _env_float('DISASTER_AGENT_INGEST_BATCH_PAUSE_S', 2.0)
 
+# How long a full-grid ingest stays reusable. The grid is ~800 points fetched
+# in paced batches, so a cold fetch costs tens of seconds; the dashboard polls
+# /signals every 90s and the cycle runs every CYCLE_INTERVAL_MIN. Without this
+# every poll re-ran the whole fetch and the panel sat on its loading placeholder
+# for the duration. Weather on a 20-minute cycle does not need per-request
+# freshness. Set to 0 to disable caching.
+SIGNAL_CACHE_TTL_S = _env_float('DISASTER_AGENT_SIGNAL_CACHE_S', 600.0)
+
+# After the upstream returns HTTP 429 ("daily limit exceeded"), how long to
+# stop calling it. Retrying costs a full HTTP timeout per batch and cannot
+# succeed before the quota resets, so the panel answers instantly with the
+# reason for this long instead of hanging for ~2 minutes.
+RATE_LIMIT_BACKOFF_S = _env_float('DISASTER_AGENT_RATE_LIMIT_BACKOFF_S', 1800.0)
+
 # --- Observed fire (disaster_agent/firms.py) --------------------------------
 # NASA FIRMS thermal anomalies, folded into the wildfire score so it reflects
 # what is BURNING and not only how readily fire would spread. Needs a free
