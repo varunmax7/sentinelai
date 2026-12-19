@@ -63,10 +63,38 @@ Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 429
 User Quality (69%): Excellent track record: 5/6 reports approved (83%)
 Image Processing (30%): Image processing skipped: No photo attached to report
 Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,1,False
-10,demo,demo,swell_surge,"Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, రంగారెడ్డి, Telangana, 500084, India",17.477654,78.356335,captured_photo_20261217_214756.jpg,,2026-12-17 16:18:01.163803,1,active,medium,0.0,False,,False,0.5210375,"Overall Accuracy: 52%
+10,demo,demo,swell_surge,"Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone, Hyderabad, Serilingampalle mandal, రంగారెడ్డి, Telangana, 500084, India",17.477654,78.356335,captured_photo_20261217_214756.jpg,,2026-12-17 16:18:01.163803,1,active,medium,10.0,True,2026-12-17 16:25:17.864360,True,0.5210375,"Overall Accuracy: 52%
 Severity: MEDIUM (50%)
 Heatmap Match (50%): No active heatmap data for this hazard type in area
 Climate Alignment (60%): Swell report noted: Wind 9.5km/h
 User Quality (69%): Excellent track record: 6/7 reports approved (85%)
 Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""A close-up portrait of a man smiling against a plain blue background"" | detected 'none' (does not match claimed 'swell_surge'), severity: low. No visible coastal hazard or water-related scene is present in the image
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-12-17 16:25:10.850804,0,0,0,1,False
+11,SOS: Floods near me,[VOICE REPORT] Floods near me,storm_surge,"SOS Coordinate (17.3926, 78.3186)",17.392598021574432,78.31863808190974,,,2026-12-19 09:45:14.733000,1,active,critical,15.0,True,2026-12-19 09:45:33.247890,True,0.4872875,"Overall Accuracy: 48%
+Severity: HIGH (80%)
+Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (45%): Low wind speed 10.0km/h - unexpected for storm surge
+User Quality (69%): Excellent track record: 7/8 reports approved (87%)
+Image Processing (30%): Image processing skipped: No photo attached to report
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-12-19 09:45:27.279612,0,0,0,0,False
+12,demo,demo,tsunami,"Chaitanya Bharathi Institute of Engineering, Chaitanya Bharati P.O, Treasure Island Gokarting Track, గండిపేట్, Khanapur, Gandipet mandal, రంగారెడ్డి, Telangana, 500075, India",17.392598,78.318638,captured_photo_20261219_151649.jpg,,2026-12-19 09:46:54.354011,1,active,critical,15.0,True,2026-12-19 09:47:13.322014,True,0.5547875,"Overall Accuracy: 56%
+Severity: CRITICAL (95%)
+Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (75%): Tsunami report noted. Weather: 28.7°C, Wind: 10.0km/h
+User Quality (69%): Excellent track record: 8/9 reports approved (88%)
+Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""A man posing against a clear blue sky background"" | detected 'none' (does not match claimed 'tsunami'), severity: low. No visible signs of any coastal hazard or flooding in the image
+Linguistic Analysis (50%): Neutral: Standard reporting language",approved,,,1,2026-12-19 09:47:11.658038,0,0,0,0,False
+13,floods ,idjs,swell_surge,"Chaitanya Bharathi Institute of Engineering, Chaitanya Bharati P.O, Treasure Island Gokarting Track, Gandipet, Khanapur, Gandipet mandal, Ranga Reddy, Telangana, 500075, India",17.392623,78.318771,captured_photo_20261219_153601.jpg,,2026-12-19 10:06:06.966996,3,active,medium,0.0,False,,False,0.41427500000000006,"Overall Accuracy: 40%
+Severity: MEDIUM (50%)
+Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (60%): Swell report noted: Wind 10.5km/h
+User Quality (21%): New user (no reports). Base credibility: 50%
+Image Processing (30%): Vision analysis (gpt-4.1-mini) - what it saw: ""Close-up photo of a white Epson projector and part of a laptop on a table"" | detected 'none' (does not match claimed 'swell_surge'), severity: low. The image shows electronic devices on a table with no visible coastal hazard or flooding.
+Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,0,False
+14,SOS: Flats near me,[VOICE REPORT] Flats near me,other,"SOS Coordinate (17.3926, 78.3187)",17.39264097294328,78.31872353298755,,,2026-12-19 10:07:01.504000,1,active,critical,0.0,False,,False,0.4985375,"Overall Accuracy: 49%
+Severity: MEDIUM (50%)
+Heatmap Match (50%): No active heatmap data for this hazard type in area
+Climate Alignment (50%): Climate data unavailable: weather API returned HTTP 503
+User Quality (69%): Excellent track record: 9/10 reports approved (90%)
+Image Processing (30%): Image processing skipped: No photo attached to report
 Linguistic Analysis (50%): Neutral: Standard reporting language",pending,,,,,0,0,0,0,False
