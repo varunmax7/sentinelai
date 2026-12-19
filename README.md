@@ -38,7 +38,7 @@
 | 3 | [Requirement Traceability Matrix](#-requirement-traceability-matrix) | Every PS clause mapped to shipped code, by lifecycle phase |
 | 4 | [Sentinel AI: The Solution](#-sentinel-ai-the-solution) | Multi-agent architecture & digital twin |
 | 5 | [Complete Application Flow](#-complete-application-flow) | End-to-end operational pipeline |
-| 6 | [Feature Deep-Dive](#-feature-deep-dive) | All 29 feature clusters in detail |
+| 6 | [Feature Deep-Dive](#-feature-deep-dive) | All 30 feature clusters in detail |
 | 7 | [System Architecture](#-system-architecture) | Layers, agents, integrations |
 | 8 | [Data Flow Sequences](#-data-flow-sequences) | Step-by-step request traces |
 | 9 | [Project Structure](#-project-structure) | Every file and what it does |
@@ -95,6 +95,7 @@ Everything is wrapped in a gamified civic layer — points, levels, badges, lead
 | **AI verification latency** | ~2–4 s end-to-end (4-parameter weighted scoring + vision) |
 | **Auto-approval threshold** | ≥ 85% confidence — **hard-blocked** if the photo is a screen re-capture |
 | **Digital Twin coverage** | Hyderabad + Bengaluru, ~460 m H3 cells, 12 toggleable layers |
+| **AI flood surrogate** | U-Net + FiLM over Hyderabad, 150 m grid, 15-min frames — CSI 0.89 *against its simulator*, not a warning system |
 | **Volunteer dispatch radius** | 10 km (configurable; demo mode broadcasts wider) |
 | **Completion proof radius** | Volunteer must be within 10 km of hazard with GPS + photo |
 | **Government certificate threshold** | 500 points |
@@ -721,6 +722,10 @@ It also states plainly why there is no camera: no open source publishes a live p
 **Caching.** All OSINT is collected once per city and reused, so opening twenty cell drawers costs zero extra calls to OpenSky, EMSC, EONET or FIRMS — that budget would otherwise be exhausted in minutes of ordinary clicking.
 
 ---
+
+#### 🌊 Flood Surrogate, embedded
+
+Directly beneath the twin sits the **[Hyderabad flood surrogate](#-30-hyderabad-flood-surrogate--ai-flood-depth-by-storm)** — the twin grades *how risky* a cell is, the surrogate plays *where the water goes* for a chosen storm. Full detail in feature 30.
 
 ---
 
@@ -1373,6 +1378,57 @@ States: `active` (above threshold now) · `upcoming` (crosses later) · `clear` 
 
 ---
 
+### 🌊 30. Hyderabad Flood Surrogate — AI Flood Depth by Storm
+
+The twin answers *how risky is this cell right now*. The surrogate answers the question that follows: **given this storm, where does the water actually go, and how deep.**
+
+A physics flood simulator answers it properly but slowly. So a small neural network is trained to **copy** that simulator and run much faster, and the copy is what the dashboard plays.
+
+**The model** — a U-Net with **FiLM** rain conditioning, trained on 128 storms over Hyderabad.
+
+| | |
+|:---|:---|
+| **Input** | A storm (rainfall time series) + static city layers: Copernicus DEM elevation, lakes, nalas, ESA WorldCover land cover, SoilGrids soil |
+| **Grid** | 150 m — about 355 × 333 cells, padded to a multiple of 16 |
+| **Time step** | One output frame per 15 minutes of simulated time |
+| **Outputs** | Water **depth**, flow **speed** and **wet probability** — three heads, not one |
+| **Ground truth** | `sim/flood_sim.c`, a local-inertial flood simulator written for this project |
+
+#### Scores (v4) — against the simulator, not against real floods
+
+Measured on 8 held-out test storms:
+
+| Metric | Value | Baseline / target |
+|:---|:---|:---|
+| **CSI at 0.15 m** | **0.89** | always-dry 0.00 · nearest-training-storm 0.50 |
+| False alarm ratio | 0.05 | — |
+| Wet-cell RMSE | 0.14 m | — |
+| Peak flooded-area error | **−1.6 %** | target ±15 % |
+
+Seven of the eight test storms clear the CSI 0.80 target. The one that does not is a **moving storm cell at 0.76** — and the reason is known rather than mysterious: only two moving cells appear in the training set.
+
+#### What it refuses to claim
+
+Checked against the real **October 2020** Hyderabad floods, the surrogate *and the simulator it copies* each flood 10 of the 15 places that were reported flooded — no better than picking built-up points at random. So this **does not yet pass a real-flood test**, and the UI says so wherever it appears: a `Prototype — not a warning system` badge in the card header, and the same caveat spelled out in the footer under the player. Use it to compare scenarios against each other, never to site a response.
+
+#### How it reaches the dashboard
+
+It sits directly under the digital twin on the analyst dashboard — pick a storm, play the 15-minute run, and switch between the physics simulation and the AI surrogate on an OpenStreetMap basemap you can zoom and pan. A **Full screen** link opens the same page standalone.
+
+The demo is served **read-only out of a sibling repo** rather than vendored here, because its pre-computed storms run to ~53 MB:
+
+```
+hyderabad-flood-surrogate/demo/   →   GET /flood-surrogate/<path>
+```
+
+- Folder absent → HTTP **503** naming the exact path it looked in and how to fix it, rather than a bare 404
+- The storm arrays are `.u8.gz`, which Werkzeug labels `Content-Encoding: gzip`. The browser would then inflate them *before* the page's own `DecompressionStream('gzip')` ran, and that fetch fails — so the header is stripped and the bytes are served exactly as stored
+- Point `FLOOD_SURROGATE_DEMO_DIR` anywhere else to override the location
+
+> Model repo credits: Copernicus DEM GLO-30 (© DLR / Airbus, ESA), ESA WorldCover 2021, EC JRC / Google Global Surface Water, SoilGrids (ISRIC), OpenStreetMap contributors (ODbL), Open-Meteo. Check each licence before any commercial use.
+
+---
+
 ## 🏗️ System Architecture
 
 ```
@@ -1653,6 +1709,8 @@ sentinel-ai/
 │
 └── instance/                   # SQLite database files (gitignored)
 ```
+
+> **Served but not vendored.** `/flood-surrogate/` streams the demo out of `../hyderabad-flood-surrogate/demo/` (override with `FLOOD_SURROGATE_DEMO_DIR`). The trained weights, the simulator and ~53 MB of pre-computed storms live in that repo rather than this one — see [feature 30](#-30-hyderabad-flood-surrogate--ai-flood-depth-by-storm).
 
 ---
 
@@ -2060,6 +2118,12 @@ Every setting lives in `config.py` and reads from the environment.
 | `DISASTER_AGENT_SOURCE_MIN` | `35` | Alert threshold a signal must clear |
 | `DISASTER_AGENT_FORECAST_DAYS` | `3` | Ceiling on how long a hazard window can be. Past it, a still-elevated signal is reported `open_ended` — never given an invented end |
 
+### Hyderabad Flood Surrogate
+
+| Variable | Default | Purpose |
+|:---|:---|:---|
+| `FLOOD_SURROGATE_DEMO_DIR` | `../hyderabad-flood-surrogate/demo` | Folder served at `/flood-surrogate/`. Kept outside this repo because the pre-computed storms are ~53 MB; absent, the route answers 503 with the path it expected |
+
 > Full annotated reference, including which sources were checked and rejected and why, lives in **`.env.twin.example`**.
 
 ---
@@ -2158,6 +2222,8 @@ All JSON endpoints require authentication via session cookie unless marked other
 | `GET` | `/api/proxy/tgdps_map?path=livejsp/Hyderabad.jsp` | Public | District-level rainfall map |
 | `POST` | `/send_test_warning` | 🔐 Official | Fire a test warning through the alert pipeline |
 | `POST` | `/send_global_alert` | 🔐 Official | Broadcast to selected locations |
+| `GET` | `/flood-surrogate/` | Public | AI flood surrogate demo (served from the sibling model repo) |
+| `GET` | `/flood-surrogate/<path:filename>` | Public | Its assets and pre-computed storm arrays, served byte-exact |
 | `GET` | `/chart/hazard_distribution` | ✅ | Server-rendered hazard pie chart (PNG) |
 | `GET` | `/chart/reports_timeline` | ✅ | Server-rendered timeline chart (PNG) |
 | `GET` | `/chart/user_engagement` | ✅ | Server-rendered engagement chart (PNG) |
@@ -2629,6 +2695,7 @@ A practical validation script for demo day or a staging sign-off.
 
 | Date | Change |
 |:---|:---|
+| **2026-12-19** | 🌊 **Hyderabad flood surrogate** — a U-Net + FiLM model trained to copy a local-inertial flood simulator, playing depth and speed on a 150 m grid every 15 min, embedded under the twin on the analyst dashboard. CSI 0.89 against the simulator; on the real October 2020 event it matches only 10 of 15 reported places, so it ships labelled a prototype and not a warning system |
 | **2026-09-24** | 🎯 **Re-framed for PS 26206** (AICTE, MIC Student Innovation — Disaster Management). README restructured around the lifecycle the PS names: risk mitigation and planning *before*, management *during*, recovery *after*, with the traceability matrix split across all three phases |
 | **2026-09-24** | 🛡️ **Photo-provenance detection** — a flood picture photographed off a laptop screen was grading as a genuine field photo. The grader now asks about provenance and hazard as two independent questions, caps a detected re-capture at 0.25 and **hard-blocks auto-approval**. Verified at 0.95 confidence on the real submission |
 | **2026-09-24** | 👁️ **Vision pipeline rebuilt** — OpenAI `gpt-4.1-mini` primary with a free-OpenRouter fallback chain. Fixed a silent failure where `max_tokens=300` let a *reasoning* model spend its whole budget thinking and return nothing, and replaced `ling-3.0-flash-vl:free` after it was retired to paid-only (HTTP 404) |
@@ -2681,7 +2748,7 @@ This project is licensed under the [MIT License](LICENSE).
 
 *"Disaster management does not begin when the water rises. Sentinel AI models the risk before, coordinates the response during, and measures the recovery after — so the next event is met better prepared than the last."*
 
-**173 API Routes · 24+ Database Models · 53 Templates · 25 Forms · 6 Languages · 6 AI Agents · 4 Reporting Channels · 29 Feature Clusters · 20+ Live Data Sources**
+**173 API Routes · 24+ Database Models · 53 Templates · 25 Forms · 6 Languages · 6 AI Agents · 4 Reporting Channels · 30 Feature Clusters · 20+ Live Data Sources**
 
 [⭐ Star this repo](https://github.com/varunmax7/sentinelai) if you find it useful!
 
